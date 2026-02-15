@@ -1,0 +1,23 @@
+{
+  "$schema" : "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name" : "tinyla",
+  "version" : "0.1.0",
+  "description" : "A tiny linear algebra library for learning C++ performance optimization",
+  "license" : "MIT",
+  "dependencies" : [ "nlohmann-json", "gtest", "benchmark", {
+    "name" : "fmt",
+    "version>=" : "12.0.0"
+  } ],
+  "builtin-baseline": "e5a1490e1409d175932ef6014519e9ae149ddb7c",
+  "overrides" : [ ],
+  "features" : {
+    "tests" : {
+      "description" : "Build unit tests",
+      "dependencies" : [ "gtest" ]
+    },
+    "benchmarks" : {
+      "description" : "Build benchmarks",
+      "dependencies" : [ "benchmark" ]
+    }
+  }
+}
