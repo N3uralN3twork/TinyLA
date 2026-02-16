@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matrix Multiplication Benchmark Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-orange: #f97316;
+            --accent-purple: #a855f7;
+            --accent-cyan: #06b6d4;
+            --border-color: #475569;
+            --code-bg: #0d1117;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+        .header {
+            text-align: center;
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p { color: var(--text-secondary); font-size: 1.1rem; }
+
+        .upload-section {
+            background: var(--bg-secondary);
+            border: 2px dashed var(--border-color);
+            border-radius: 16px;
+            padding: 48px;
+            text-align: center;
+            margin-bottom: 24px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-section:hover {
+            border-color: var(--accent-blue);
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .upload-section.dragover {
+            border-color: var(--accent-green);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .upload-section.mini {
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .upload-section.mini .upload-icon { font-size: 24px; margin: 0; }
+        .upload-section.mini h3 { font-size: 1rem; margin: 0; }
+        .upload-icon { font-size: 48px; margin-bottom: 16px; }
+        .upload-section h3 { font-size: 1.25rem; margin-bottom: 8px; }
+        .upload-section p { color: var(--text-secondary); font-size: 0.9rem; }
+        .file-inputs { display: none; }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 16px;
+        }
+
+        .btn:hover { background: #2563eb; transform: translateY(-2px); }
+        .btn-secondary { background: var(--bg-tertiary); }
+        .btn-secondary:hover { background: var(--border-color); }
+        .btn-small { padding: 8px 16px; font-size: 0.85rem; margin-top: 0; }
+
+        .config-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px 24px;
+            margin-bottom: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .config-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .config-status { display: flex; align-items: center; gap: 8px; }
+        .config-status .dot { width: 8px; height: 8px; border-radius: 50%; }
+        .config-status .dot.active { background: var(--accent-green); }
+        .config-status .dot.default { background: var(--accent-yellow); }
+
+        #results-container { display: none; }
+
+        .summary-section {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 32px;
+            border: 1px solid var(--border-color);
+        }
+
+        .summary-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .winner-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, var(--accent-green), #16a34a);
+            padding: 8px 16px;
+            border-radius: 24px;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .winner-badge .trophy { font-size: 1.5rem; }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .summary-card {
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .summary-card .label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .summary-card .value { font-size: 1.75rem; font-weight: 700; }
+        .summary-card .subtext { color: var(--text-muted); font-size: 0.8rem; margin-top: 4px; }
+        .summary-card.winner .value { color: var(--accent-green); }
+        .summary-card.loser .value { color: var(--accent-red); }
+
+        .tooltip { position: relative; cursor: help; }
+
+        .tooltip::before {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease;
+            z-index: 100;
+            color: var(--text-primary);
+            max-width: 300px;
+            white-space: normal;
+            text-align: left;
+            pointer-events: none;
+        }
+
+        .tooltip:hover::before {
+            opacity: 1;
+            visibility: visible;
+            bottom: calc(100% + 8px);
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .code-section {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 32px;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .code-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .code-checkbox:hover { background: var(--border-color); }
+        .code-checkbox.checked { box-shadow: inset 0 0 0 2px var(--accent-blue); }
+
+        .code-checkbox input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--accent-blue);
+        }
+
+        .code-checkbox .algo-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .code-checkbox label { cursor: pointer; font-weight: 500; }
+
+        .code-comparison {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .code-block {
+            background: var(--code-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-block-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .code-block-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+        }
+
+        .code-block-title .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+        .code-block-badge {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: var(--bg-secondary);
+        }
+
+        .code-block-badge.good { background: rgba(34, 197, 94, 0.2); color: var(--accent-green); }
+        .code-block-badge.bad { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+        .code-block-badge.medium { background: rgba(234, 179, 8, 0.2); color: var(--accent-yellow); }
+
+        .code-content {
+            padding: 16px;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+            line-height: 1.7;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .code-content .keyword { color: #ff7b72; }
+        .code-content .type { color: #79c0ff; }
+        .code-content .variable { color: #ffa657; }
+        .code-content .comment { color: #8b949e; font-style: italic; }
+        .code-content .number { color: #a5d6ff; }
+        .code-content .highlight { background: rgba(255, 215, 0, 0.15); border-radius: 3px; padding: 0 4px; }
+
+        .code-annotation {
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            font-family: inherit;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .code-placeholder {
+            padding: 32px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .code-placeholder code {
+            background: var(--bg-tertiary);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-container {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .chart-wrapper { position: relative; height: 400px; }
+        .chart-wrapper.tall { height: 500px; }
+
+        .cache-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .cache-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .cache-legend-item .color-box {
+            width: 24px;
+            height: 12px;
+            border-radius: 2px;
+            opacity: 0.5;
+        }
+
+        .table-section {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 32px;
+            border: 1px solid var(--border-color);
+            overflow-x: auto;
+        }
+
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        .data-table th, .data-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .data-table th { background: var(--bg-tertiary); font-weight: 600; color: var(--text-secondary); }
+        .data-table tr:hover td { background: var(--bg-tertiary); }
+        .data-table .algo-cell { display: flex; align-items: center; gap: 10px; }
+        .data-table .algo-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .data-table .best-cell { color: var(--accent-green); font-weight: 600; }
+        .data-table .worst-cell { color: var(--accent-red); }
+
+        .insights-section {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 32px;
+            border: 1px solid var(--border-color);
+        }
+
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .insight-card {
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 20px;
+            border-left: 4px solid var(--accent-blue);
+        }
+
+        .insight-card h4 { font-size: 1rem; margin-bottom: 8px; }
+        .insight-card p { color: var(--text-secondary); font-size: 0.9rem; }
+        .insight-card.warning { border-left-color: var(--accent-yellow); }
+        .insight-card.success { border-left-color: var(--accent-green); }
+        .insight-card.info { border-left-color: var(--accent-cyan); }
+
+        .speedup-matrix { overflow-x: auto; }
+        .speedup-matrix table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .speedup-matrix th, .speedup-matrix td { padding: 10px 14px; text-align: center; border: 1px solid var(--border-color); }
+        .speedup-matrix th { background: var(--bg-tertiary); font-weight: 600; }
+        .speedup-matrix td { font-weight: 500; }
+        .speedup-matrix .speedup-good { background: rgba(34, 197, 94, 0.2); color: var(--accent-green); }
+        .speedup-matrix .speedup-bad { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+        .speedup-matrix .speedup-neutral { background: var(--bg-tertiary); color: var(--text-muted); }
+
+        .footer {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 32px;
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            background: var(--bg-tertiary);
+            padding: 4px;
+            border-radius: 12px;
+            width: fit-content;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover { color: var(--text-primary); }
+        .tab-btn.active { background: var(--accent-blue); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .algo-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .algo-legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+        .algo-legend-item .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        .detected-notice {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid var(--accent-blue);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 24px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .detected-notice strong { color: var(--text-primary); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.5s ease forwards; }
+
+        @media (max-width: 768px) {
+            .container { padding: 16px; }
+            .header h1 { font-size: 1.75rem; }
+            .summary-grid { grid-template-columns: repeat(2, 1fr); }
+            .code-comparison { grid-template-columns: 1fr; }
+            .chart-wrapper { height: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>⚡ Matrix Multiplication Benchmark Analyzer</h1>
+            <p>Upload your Google Benchmark JSON to visualize performance</p>
+        </header>
+
+        <div class="upload-section" id="upload-section">
+            <div class="upload-icon">📊</div>
+            <h3>Drop your matmul_results.json here</h3>
+            <p>or click to browse • Generated with <code>--benchmark_format=json</code></p>
+            <input type="file" id="json-input" accept=".json" class="file-inputs">
+            <br>
+            <button class="btn" onclick="document.getElementById('json-input').click()">Choose JSON File</button>
+            <button class="btn btn-secondary" onclick="loadSampleData()">Load Sample Data</button>
+        </div>
+
+        <div class="config-section" id="config-section">
+            <div class="config-info">
+                <span>📁</span>
+                <span>Optional: Load <code>benchmark-config.yaml</code> for custom colors & code snippets</span>
+            </div>
+            <div class="config-status">
+                <span class="dot" id="config-dot"></span>
+                <span id="config-status-text">Using built-in defaults</span>
+                <input type="file" id="yaml-input" accept=".yaml,.yml" class="file-inputs">
+                <button class="btn btn-secondary btn-small" onclick="document.getElementById('yaml-input').click()">Load Config</button>
+            </div>
+        </div>
+
+        <div id="results-container">
+            <div class="detected-notice" id="detected-notice"></div>
+
+            <section class="summary-section fade-in">
+                <div class="summary-header">
+                    <div class="winner-badge">
+                        <span class="trophy">🏆</span>
+                        <span id="winner-name">Loading...</span>
+                    </div>
+                    <span style="color: var(--text-secondary);" id="winner-description"></span>
+                </div>
+                <div class="summary-grid" id="summary-grid"></div>
+            </section>
+
+            <div class="algo-legend" id="algo-legend"></div>
+
+            <div class="tab-nav">
+                <button class="tab-btn active" onclick="switchTab('charts')">📈 Charts</button>
+                <button class="tab-btn" onclick="switchTab('code')">💻 Code Comparison</button>
+                <button class="tab-btn" onclick="switchTab('data')">📋 Raw Data</button>
+            </div>
+
+            <div class="tab-content active" id="tab-charts">
+                <div class="charts-section">
+                    <div class="chart-container">
+                        <div class="section-header">
+                            <h2 class="section-title">📊 Performance vs Matrix Size
+                                <span class="tooltip" data-tooltip="GFLOPS (billions of floating-point operations per second). Higher is better. Vertical lines show cache boundaries.">ℹ️</span>
+                            </h2>
+                        </div>
+                        <div class="chart-wrapper tall"><canvas id="flops-chart"></canvas></div>
+                        <div class="cache-legend" id="cache-legend"></div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="section-header">
+                            <h2 class="section-title">🚀 Speedup vs Baseline
+                                <span class="tooltip" data-tooltip="How many times faster each algorithm is compared to the selected baseline.">ℹ️</span>
+                            </h2>
+                            <select id="baseline-select" class="btn btn-secondary btn-small" onchange="updateSpeedupChart()"></select>
+                        </div>
+                        <div class="chart-wrapper"><canvas id="speedup-chart"></canvas></div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="section-header">
+                            <h2 class="section-title">⏱️ Execution Time (Log Scale)
+                                <span class="tooltip" data-tooltip="Time in milliseconds. Lower is better.">ℹ️</span>
+                            </h2>
+                        </div>
+                        <div class="chart-wrapper"><canvas id="time-chart"></canvas></div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="section-header">
+                            <h2 class="section-title">📊 Performance at Selected Size
+                                <span class="tooltip" data-tooltip="Direct comparison at a specific matrix size.">ℹ️</span>
+                            </h2>
+                            <select id="size-select" class="btn btn-secondary btn-small" onchange="updateBarChart()"></select>
+                        </div>
+                        <div class="chart-wrapper"><canvas id="bar-chart"></canvas></div>
+                    </div>
+                </div>
+
+                <section class="insights-section">
+                    <div class="section-header"><h2 class="section-title">💡 Key Insights</h2></div>
+                    <div class="insights-grid" id="insights-grid"></div>
+                </section>
+            </div>
+
+            <div class="tab-content" id="tab-code">
+                <section class="code-section">
+                    <div class="section-header">
+                        <h2 class="section-title">💻 Implementation Comparison
+                            <span class="tooltip" data-tooltip="Compare inner loop structures. Select algorithms to compare.">ℹ️</span>
+                        </h2>
+                    </div>
+                    <div class="code-controls" id="code-controls"></div>
+                    <div class="code-comparison" id="code-comparison"></div>
+                </section>
+
+                <section class="table-section">
+                    <div class="section-header">
+                        <h2 class="section-title">🔄 Speedup Matrix
+                            <span class="tooltip" data-tooltip="Row vs Column speedup at largest size. Green = row faster.">ℹ️</span>
+                        </h2>
+                    </div>
+                    <div class="speedup-matrix" id="speedup-matrix"></div>
+                </section>
+            </div>
+
+            <div class="tab-content" id="tab-data">
+                <section class="table-section">
+                    <div class="section-header">
+                        <h2 class="section-title">📋 Complete Benchmark Data</h2>
+                        <button class="btn btn-secondary btn-small" onclick="exportCSV()">Export CSV</button>
+                    </div>
+                    <table class="data-table" id="data-table"></table>
+                </section>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>Matrix Multiplication Benchmark Analyzer • Auto-detects BM_MatMul_* patterns</p>
+        </footer>
+    </div>
+
+    <script>
+        // Built-in defaults
+        const DEFAULT_CONFIG = {
+            algorithms: {
+                IJK: { color: "#ef4444", pattern: "worst", label: "Worst Cache", description: "Inner loop strides through B columns" },
+                JIK: { color: "#f97316", pattern: "bad", label: "Bad Cache", description: "Strided B access" },
+                IKJ: { color: "#22c55e", pattern: "good", label: "Good Cache", description: "Sequential B and C access" },
+                JKI: { color: "#eab308", pattern: "strided", label: "Strided", description: "Strided A and C" },
+                KIJ: { color: "#10b981", pattern: "good", label: "Good Cache", description: "Sequential B and C" },
+                KJI: { color: "#f59e0b", pattern: "strided", label: "Strided", description: "Strided A and C" },
+                Blocked: { color: "#a855f7", pattern: "blocked", label: "Blocked", description: "Cache tiling" },
+                Blocked_16: { color: "#8b5cf6", pattern: "blocked", label: "16×16 Blocks", description: "L1 blocking" },
+                Blocked_32: { color: "#a855f7", pattern: "blocked", label: "32×32 Blocks", description: "L1 blocking" },
+                Blocked_64: { color: "#7c3aed", pattern: "blocked", label: "64×64 Blocks", description: "L2 blocking" },
+                SIMD: { color: "#ec4899", pattern: "simd", label: "SIMD", description: "AVX2 vectorized" },
+                Parallel: { color: "#14b8a6", pattern: "parallel", label: "Parallel", description: "OpenMP" },
+                Blocked_SIMD: { color: "#f43f5e", pattern: "combined", label: "Blocked+SIMD", description: "Combined" },
+                Blocked_SIMD_Parallel: { color: "#be123c", pattern: "combined", label: "Full Opt", description: "All optimizations" }
+            },
+            code_snippets: {
+                IJK: { code: `<span class="keyword">for</span> (i) <span class="keyword">for</span> (j) <span class="keyword">for</span> (k)
+    sum += A(i,k) * <span class="highlight">B(k,j)</span>;  <span class="comment">// B strides!</span>
+C(i,j) = sum;`, annotation: "❌ B[0][j], B[1][j]... jumps by n elements. Cache thrashing." },
+                IKJ: { code: `<span class="keyword">for</span> (i) <span class="keyword">for</span> (k) {
+    a_ik = A(i,k);  <span class="comment">// Load once</span>
+    <span class="keyword">for</span> (j)
+        C(i,j) += a_ik * <span class="highlight">B(k,j)</span>;  <span class="comment">// Sequential!</span>
+}`, annotation: "✅ B[k][0], B[k][1]... sequential access. Cache-friendly!" },
+                KIJ: { code: `<span class="keyword">for</span> (k) <span class="keyword">for</span> (i) {
+    a_ik = A(i,k);
+    <span class="keyword">for</span> (j)
+        C(i,j) += a_ik * <span class="highlight">B(k,j)</span>;  <span class="comment">// Sequential!</span>
+}`, annotation: "✅ Same as IKJ - inner j-loop is sequential." },
+                JIK: { code: `<span class="keyword">for</span> (j) <span class="keyword">for</span> (i) <span class="keyword">for</span> (k)
+    sum += A(i,k) * <span class="highlight">B(k,j)</span>;  <span class="comment">// B strides!</span>
+C(i,j) = sum;`, annotation: "❌ Same as IJK - inner k-loop strides through B." },
+                JKI: { code: `<span class="keyword">for</span> (j) <span class="keyword">for</span> (k) {
+    b_kj = B(k,j);
+    <span class="keyword">for</span> (i)
+        <span class="highlight">C(i,j)</span> += <span class="highlight">A(i,k)</span> * b_kj;  <span class="comment">// Both stride!</span>
+}`, annotation: "⚠️ A and C stride. B reuse helps somewhat." },
+                KJI: { code: `<span class="keyword">for</span> (k) <span class="keyword">for</span> (j) {
+    b_kj = B(k,j);
+    <span class="keyword">for</span> (i)
+        <span class="highlight">C(i,j)</span> += <span class="highlight">A(i,k)</span> * b_kj;  <span class="comment">// Both stride!</span>
+}`, annotation: "⚠️ Same as JKI - strided A and C access." },
+                Blocked_32: { code: `<span class="keyword">for</span> (i0 += 32) <span class="keyword">for</span> (k0 += 32) <span class="keyword">for</span> (j0 += 32)
+    <span class="comment">// Micro-kernel: 32×32 tiles fit in L1</span>
+    <span class="keyword">for</span> (i,k,j in tile)
+        <span class="highlight">C(i,j) += A(i,k) * B(k,j)</span>;`, annotation: "✅ Each tile fits in cache. Maximum data reuse!" },
+                SIMD: { code: `<span class="keyword">for</span> (i) <span class="keyword">for</span> (k) {
+    <span class="type">__m256d</span> a = <span class="highlight">_mm256_set1_pd</span>(A(i,k));
+    <span class="keyword">for</span> (j += 4) {
+        b = <span class="highlight">_mm256_loadu_pd</span>(&B(k,j));
+        c = <span class="highlight">_mm256_fmadd_pd</span>(a, b, c);
+    }
+}`, annotation: "✅ Process 4 doubles per instruction with AVX2." }
+            },
+            pattern_styles: {
+                good: { badge_class: "good" }, bad: { badge_class: "bad" }, worst: { badge_class: "bad" },
+                strided: { badge_class: "medium" }, blocked: { badge_class: "good" }, simd: { badge_class: "good" },
+                parallel: { badge_class: "good" }, combined: { badge_class: "good" }, unknown: { badge_class: "medium" }
+            },
+            auto_colors: ["#f472b6", "#c084fc", "#818cf8", "#38bdf8", "#2dd4bf", "#4ade80", "#a3e635", "#facc15", "#fb923c", "#f87171"],
+            cache: {
+                L1: { size_bytes: 32768, color: "#22c55e", label: "L1 (32 KB)" },
+                L2: { size_bytes: 262144, color: "#3b82f6", label: "L2 (256 KB)" },
+                L3: { size_bytes: 12582912, color: "#a855f7", label: "L3 (12 MB)" }
+            }
+        };
+
+        let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+        let benchmarkData = null, processedData = null, charts = {}, selectedAlgorithms = new Set(), autoColorIndex = 0;
+
+        // File handling
+        const uploadSection = document.getElementById('upload-section');
+        const jsonInput = document.getElementById('json-input');
+        const yamlInput = document.getElementById('yaml-input');
+
+        uploadSection.addEventListener('dragover', e => { e.preventDefault(); uploadSection.classList.add('dragover'); });
+        uploadSection.addEventListener('dragleave', () => uploadSection.classList.remove('dragover'));
+        uploadSection.addEventListener('drop', e => {
+            e.preventDefault(); uploadSection.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) file.name.match(/\.ya?ml$/) ? handleYamlFile(file) : handleJsonFile(file);
+        });
+        uploadSection.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') jsonInput.click(); });
+        jsonInput.addEventListener('change', e => e.target.files[0] && handleJsonFile(e.target.files[0]));
+        yamlInput.addEventListener('change', e => e.target.files[0] && handleYamlFile(e.target.files[0]));
+
+        function handleJsonFile(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                try { benchmarkData = JSON.parse(e.target.result); processData(); renderResults(); }
+                catch (err) { alert('Error: ' + err.message); }
+            };
+            reader.readAsText(file);
+        }
+
+        function handleYamlFile(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const yaml = jsyaml.load(e.target.result);
+                    if (yaml.algorithms) Object.assign(config.algorithms, yaml.algorithms);
+                    if (yaml.code_snippets) Object.assign(config.code_snippets, yaml.code_snippets);
+                    if (yaml.cache) Object.assign(config.cache, yaml.cache);
+                    document.getElementById('config-dot').className = 'dot active';
+                    document.getElementById('config-status-text').textContent = 'Loaded: ' + file.name;
+                    if (processedData) renderResults();
+                } catch (err) { alert('YAML Error: ' + err.message); }
+            };
+            reader.readAsText(file);
+        }
+
+        function loadSampleData() {
+            const sizes = [32, 64, 128, 256, 512, 1024];
+            const perf = {
+                'IJK': [7.4, 7.5, 6.9, 5.0, 3.8, 2.7], 'JIK': [7.3, 7.3, 6.6, 4.8, 3.6, 2.6],
+                'IKJ': [12.8, 14.2, 15.0, 15.3, 14.5, 13.8], 'JKI': [7.5, 7.7, 7.4, 5.5, 4.2, 3.0],
+                'KIJ': [12.3, 13.5, 14.0, 14.0, 13.1, 12.5], 'KJI': [7.7, 8.0, 7.8, 5.9, 4.5, 3.2],
+                'Blocked_32': [13.5, 15.0, 16.5, 18.0, 17.5, 16.8], 'SIMD': [18.0, 22.0, 25.0, 28.0, 27.0, 25.5]
+            };
+            benchmarkData = { benchmarks: [] };
+            for (const algo of Object.keys(perf)) {
+                sizes.forEach((n, i) => {
+                    const flops = perf[algo][i] * 1e9, time = (2 * n**3 / flops) * 1000;
+                    benchmarkData.benchmarks.push({ name: `BM_MatMul_${algo}/${n}`, cpu_time: time, FLOPS: flops, n, L1_fit: n<=37?1:0, L2_fit: n<=104?1:0, L3_fit: n<=720?1:0 });
+                });
+            }
+            processData(); renderResults();
+        }
+
+        function processData() {
+            processedData = { bySize: {}, byAlgo: {}, sizes: [], algorithms: [], detectedNew: [] };
+            const sizes = new Set(), algorithms = new Set();
+            autoColorIndex = 0;
+
+            benchmarkData.benchmarks.forEach(b => {
+                const m = b.name.match(/BM_MatMul_(.+?)\/(\d+)/);
+                if (!m) return;
+                let algo = m[1].replace(/^Naive_/, ''), size = parseInt(m[2]);
+                sizes.add(size); algorithms.add(algo);
+
+                if (!config.algorithms[algo]) {
+                    config.algorithms[algo] = { color: config.auto_colors[autoColorIndex++ % config.auto_colors.length], pattern: "unknown", label: algo, description: "Auto-detected" };
+                    processedData.detectedNew.push(algo);
+                }
+
+                if (!processedData.bySize[size]) processedData.bySize[size] = {};
+                if (!processedData.byAlgo[algo]) processedData.byAlgo[algo] = {};
+
+                const entry = { algorithm: algo, size, time: b.cpu_time || b.real_time, flops: b.FLOPS || (2*size**3)/((b.cpu_time||b.real_time)/1000), L1_fit: b.L1_fit, L2_fit: b.L2_fit, L3_fit: b.L3_fit };
+                processedData.bySize[size][algo] = entry;
+                processedData.byAlgo[algo][size] = entry;
+            });
+
+            processedData.sizes = [...sizes].sort((a,b) => a-b);
+            processedData.algorithms = [...algorithms].sort();
+            selectedAlgorithms = new Set(processedData.algorithms.filter(a => ['IJK','IKJ','KIJ'].includes(a)).slice(0,3));
+            if (!selectedAlgorithms.size) processedData.algorithms.slice(0,3).forEach(a => selectedAlgorithms.add(a));
+        }
+
+        function renderResults() {
+            uploadSection.classList.add('mini');
+            uploadSection.innerHTML = '<div class="upload-icon">📊</div><h3>Drop another JSON to reload</h3>';
+            document.getElementById('results-container').style.display = 'block';
+
+            const largest = processedData.sizes.at(-1), sd = processedData.bySize[largest];
+            const sorted = Object.values(sd).sort((a,b) => b.flops - a.flops);
+            const best = sorted[0], worst = sorted.at(-1), speedup = (best.flops/worst.flops).toFixed(2);
+
+            document.getElementById('detected-notice').innerHTML = `<strong>Detected ${processedData.algorithms.length} algorithms:</strong> ` +
+                processedData.algorithms.map(a => `<span style="color:${config.algorithms[a]?.color}">${a}${processedData.detectedNew.includes(a)?' (new)':''}</span>`).join(', ') +
+                (processedData.detectedNew.length ? `<br><small style="color:var(--text-muted)">💡 Add to benchmark-config.yaml for custom colors & code</small>` : '');
+
+            document.getElementById('winner-name').textContent = best.algorithm;
+            document.getElementById('winner-description').textContent = `achieves ${fmt(best.flops)} FLOPS at ${largest}×${largest}`;
+
+            document.getElementById('summary-grid').innerHTML = `
+                <div class="summary-card winner"><div class="label">🏆 Best</div><div class="value">${best.algorithm}</div><div class="subtext">${fmt(best.flops)} FLOPS</div></div>
+                <div class="summary-card loser"><div class="label">📉 Worst</div><div class="value">${worst.algorithm}</div><div class="subtext">${fmt(worst.flops)} FLOPS</div></div>
+                <div class="summary-card"><div class="label">⚡ Speedup</div><div class="value" style="color:var(--accent-blue)">${speedup}×</div></div>
+                <div class="summary-card"><div class="label">📐 Sizes</div><div class="value" style="color:var(--accent-purple)">${processedData.sizes.length}</div><div class="subtext">${processedData.sizes[0]}² – ${largest}²</div></div>
+                <div class="summary-card"><div class="label">🔬 Tests</div><div class="value" style="color:var(--accent-cyan)">${benchmarkData.benchmarks.length}</div></div>
+                <div class="summary-card"><div class="label">💾 Max Set</div><div class="value" style="color:var(--accent-orange)">${fmtB(3*largest*largest*8)}</div></div>`;
+
+            document.getElementById('algo-legend').innerHTML = processedData.algorithms.map(a =>
+                `<div class="algo-legend-item"><span class="dot" style="background:${config.algorithms[a]?.color}"></span><span>${a}</span></div>`).join('');
+
+            document.getElementById('code-controls').innerHTML = processedData.algorithms.map(a =>
+                `<label class="code-checkbox ${selectedAlgorithms.has(a)?'checked':''}" id="cb-${a}"><input type="checkbox" ${selectedAlgorithms.has(a)?'checked':''} onchange="toggleAlgo('${a}')"><span class="algo-dot" style="background:${config.algorithms[a]?.color}"></span><span>${a}</span></label>`).join('');
+            updateCodeBlocks();
+
+            document.getElementById('baseline-select').innerHTML = processedData.algorithms.map(a => `<option ${a==='IJK'?'selected':''}>${a}</option>`).join('');
+            document.getElementById('size-select').innerHTML = processedData.sizes.map(s => `<option ${s===largest?'selected':''}>${s}×${s}</option>`).join('');
+
+            renderCharts();
+            renderInsights();
+            renderSpeedupMatrix();
+            renderDataTable();
+        }
+
+        function toggleAlgo(a) {
+            selectedAlgorithms.has(a) ? selectedAlgorithms.delete(a) : selectedAlgorithms.add(a);
+            document.getElementById('cb-'+a)?.classList.toggle('checked');
+            updateCodeBlocks();
+        }
+
+        function updateCodeBlocks() {
+            const el = document.getElementById('code-comparison');
+            if (!selectedAlgorithms.size) { el.innerHTML = '<div class="code-placeholder">Select algorithms above</div>'; return; }
+            el.innerHTML = [...selectedAlgorithms].map(a => {
+                const c = config.algorithms[a] || {color:'#888',pattern:'unknown',label:a};
+                const s = config.code_snippets[a];
+                const ps = config.pattern_styles[c.pattern] || config.pattern_styles.unknown;
+                return s ? `<div class="code-block"><div class="code-block-header"><div class="code-block-title"><span class="dot" style="background:${c.color}"></span>${a}</div><span class="code-block-badge ${ps.badge_class}">${c.label}</span></div><div class="code-content">${s.code}</div><div class="code-annotation">${s.annotation}</div></div>`
+                    : `<div class="code-block"><div class="code-block-header"><div class="code-block-title"><span class="dot" style="background:${c.color}"></span>${a}</div><span class="code-block-badge ${ps.badge_class}">${c.label}</span></div><div class="code-placeholder">📝 No snippet<br>Add <code>code_snippets.${a}</code> to YAML</div></div>`;
+            }).join('');
+        }
+
+        function renderCharts() {
+            document.getElementById('cache-legend').innerHTML = Object.entries(config.cache).map(([k,v]) =>
+                `<div class="cache-legend-item"><div class="color-box" style="background:${v.color}"></div><span>${v.label} – up to ~${Math.floor(Math.sqrt(v.size_bytes/24))}²</span></div>`).join('');
+
+            // FLOPS chart
+            const ctx1 = document.getElementById('flops-chart').getContext('2d');
+            if (charts.flops) charts.flops.destroy();
+            const ann = {};
+            Object.entries(config.cache).forEach(([k,v]) => {
+                const maxN = Math.floor(Math.sqrt(v.size_bytes/24));
+                ann[k] = { type:'line', xMin:maxN, xMax:maxN, borderColor:v.color, borderWidth:2, borderDash:[6,6], label:{display:true,content:k,position:'start',backgroundColor:v.color+'cc',color:'#fff',font:{size:10}} };
+            });
+            charts.flops = new Chart(ctx1, {
+                type:'line', data:{ datasets: processedData.algorithms.map(a => ({ label:a, data:processedData.sizes.map(s => ({x:s,y:(processedData.byAlgo[a][s]?.flops||0)/1e9})), borderColor:config.algorithms[a]?.color, backgroundColor:config.algorithms[a]?.color+'40', borderWidth:2, pointRadius:4, tension:0.3 })) },
+                options:{ responsive:true, maintainAspectRatio:false, interaction:{intersect:false,mode:'index'}, plugins:{legend:{position:'top',labels:{color:'#94a3b8',usePointStyle:true}},annotation:{annotations:ann},tooltip:{backgroundColor:'#1e293b',callbacks:{title:i=>`${i[0].raw.x}×${i[0].raw.x}`,label:i=>`${i.dataset.label}: ${i.raw.y.toFixed(2)} GFLOPS`}}}, scales:{x:{type:'linear',title:{display:true,text:'Matrix Size',color:'#94a3b8'},grid:{color:'#334155'},ticks:{color:'#94a3b8'}},y:{title:{display:true,text:'GFLOPS',color:'#94a3b8'},grid:{color:'#334155'},ticks:{color:'#94a3b8'},beginAtZero:true}} }
+            });
+
+            updateSpeedupChart();
+
+            // Time chart
+            const ctx3 = document.getElementById('time-chart').getContext('2d');
+            if (charts.time) charts.time.destroy();
+            charts.time = new Chart(ctx3, {
+                type:'line', data:{ labels:processedData.sizes.map(s=>`${s}×${s}`), datasets:processedData.algorithms.map(a=>({label:a,data:processedData.sizes.map(s=>processedData.byAlgo[a][s]?.time||0),borderColor:config.algorithms[a]?.color,borderWidth:2,pointRadius:4,tension:0.3})) },
+                options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'top',labels:{color:'#94a3b8',usePointStyle:true}},tooltip:{backgroundColor:'#1e293b',callbacks:{label:i=>`${i.dataset.label}: ${i.raw.toFixed(3)} ms`}}}, scales:{x:{grid:{color:'#334155'},ticks:{color:'#94a3b8'}},y:{type:'logarithmic',title:{display:true,text:'Time (ms)',color:'#94a3b8'},grid:{color:'#334155'},ticks:{color:'#94a3b8'}}} }
+            });
+
+            updateBarChart();
+        }
+
+        function updateSpeedupChart() {
+            const ctx = document.getElementById('speedup-chart').getContext('2d');
+            if (charts.speedup) charts.speedup.destroy();
+            const base = document.getElementById('baseline-select')?.value || processedData.algorithms[0];
+            charts.speedup = new Chart(ctx, {
+                type:'bar', data:{ labels:processedData.sizes.map(s=>`${s}×${s}`), datasets:processedData.algorithms.filter(a=>a!==base).map(a=>({label:a,data:processedData.sizes.map(s=>(processedData.bySize[s][base]?.time||1)/(processedData.bySize[s][a]?.time||1)),backgroundColor:config.algorithms[a]?.color,borderWidth:1})) },
+                options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'top',labels:{color:'#94a3b8',usePointStyle:true}},tooltip:{backgroundColor:'#1e293b',callbacks:{label:i=>`${i.dataset.label}: ${i.raw.toFixed(2)}× vs ${base}`}}}, scales:{x:{grid:{color:'#334155'},ticks:{color:'#94a3b8'}},y:{title:{display:true,text:`Speedup vs ${base}`,color:'#94a3b8'},grid:{color:'#334155'},ticks:{color:'#94a3b8'},beginAtZero:true}} }
+            });
+        }
+
+        function updateBarChart() {
+            const ctx = document.getElementById('bar-chart').getContext('2d');
+            if (charts.bar) charts.bar.destroy();
+            const size = parseInt(document.getElementById('size-select')?.value) || processedData.sizes.at(-1);
+            const sorted = processedData.algorithms.map(a=>({a,f:processedData.bySize[size][a]?.flops||0})).sort((a,b)=>b.f-a.f);
+            charts.bar = new Chart(ctx, {
+                type:'bar', data:{ labels:sorted.map(x=>x.a), datasets:[{data:sorted.map(x=>x.f/1e9),backgroundColor:sorted.map(x=>config.algorithms[x.a]?.color+'cc'),borderColor:sorted.map(x=>config.algorithms[x.a]?.color),borderWidth:2,borderRadius:6}] },
+                options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e293b',callbacks:{title:i=>`${i[0].label} at ${size}²`,label:i=>`${i.raw.toFixed(2)} GFLOPS`}}}, scales:{x:{title:{display:true,text:'GFLOPS',color:'#94a3b8'},grid:{color:'#334155'},ticks:{color:'#94a3b8'},beginAtZero:true},y:{grid:{display:false},ticks:{color:'#94a3b8',font:{weight:'bold'}}}} }
+            });
+        }
+
+        function renderInsights() {
+            const sd = processedData.bySize[processedData.sizes.at(-1)];
+            const sorted = Object.values(sd).sort((a,b)=>b.flops-a.flops);
+            const ins = [
+                {t:'success',i:'🏆',h:`${sorted[0].algorithm} wins by ${(sorted[0].flops/sorted.at(-1).flops).toFixed(1)}×`,p:`Best: ${fmt(sorted[0].flops)} vs worst: ${fmt(sorted.at(-1).flops)} FLOPS.`},
+                {t:'info',i:'📊',h:'Cache effects amplify with size',p:'Small matrices hide bad patterns. Gaps widen beyond cache capacity.'}
+            ];
+            if (processedData.algorithms.some(a=>a.includes('Blocked'))) ins.push({t:'info',i:'🧱',h:'Cache blocking detected',p:'Tiles fit in cache for maximum reuse.'});
+            if (processedData.algorithms.some(a=>a.includes('SIMD'))) ins.push({t:'info',i:'🚀',h:'SIMD detected',p:'4-8 doubles per instruction.'});
+            document.getElementById('insights-grid').innerHTML = ins.map(x=>`<div class="insight-card ${x.t}"><h4>${x.i} ${x.h}</h4><p>${x.p}</p></div>`).join('');
+        }
+
+        function renderSpeedupMatrix() {
+            const sd = processedData.bySize[processedData.sizes.at(-1)];
+            let h = '<table><tr><th>↓ vs →</th>' + processedData.algorithms.map(a=>`<th style="color:${config.algorithms[a]?.color}">${a}</th>`).join('') + '</tr>';
+            processedData.algorithms.forEach(r => {
+                h += `<tr><th style="color:${config.algorithms[r]?.color}">${r}</th>`;
+                processedData.algorithms.forEach(c => {
+                    const sp = (sd[c]?.time||1)/(sd[r]?.time||1);
+                    h += `<td class="${sp>1.1?'speedup-good':sp<0.9?'speedup-bad':'speedup-neutral'}">${sp.toFixed(2)}×</td>`;
+                });
+                h += '</tr>';
+            });
+            document.getElementById('speedup-matrix').innerHTML = h + '</table>';
+        }
+
+        function renderDataTable() {
+            let h = '<thead><tr><th>Algorithm</th><th>Size</th><th>Time (ms)</th><th>GFLOPS</th><th>Cache</th></tr></thead><tbody>';
+            processedData.sizes.forEach(s => {
+                const entries = processedData.algorithms.map(a=>processedData.bySize[s][a]).filter(Boolean).sort((a,b)=>b.flops-a.flops);
+                entries.forEach((e,i) => {
+                    const cls = i===0?'best-cell':i===entries.length-1?'worst-cell':'';
+                    h += `<tr><td><div class="algo-cell"><span class="algo-dot" style="background:${config.algorithms[e.algorithm]?.color}"></span>${e.algorithm}</div></td><td>${s}²</td><td class="${cls}">${e.time.toFixed(3)}</td><td class="${cls}">${(e.flops/1e9).toFixed(2)}</td><td>${e.L1_fit?'L1':e.L2_fit?'L2':e.L3_fit?'L3':'—'}</td></tr>`;
+                });
+            });
+            document.getElementById('data-table').innerHTML = h + '</tbody>';
+        }
+
+        function switchTab(t) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(t)));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-'+t));
+        }
+
+        function exportCSV() {
+            let csv = 'Algorithm,Size,Time_ms,GFLOPS\n';
+            processedData.sizes.forEach(s => processedData.algorithms.forEach(a => {
+                const e = processedData.bySize[s][a];
+                if (e) csv += `${a},${s},${e.time.toFixed(4)},${(e.flops/1e9).toFixed(4)}\n`;
+            }));
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+            a.download = 'matmul_results.csv';
+            a.click();
+        }
+
+        function fmt(n) { return n>=1e12?(n/1e12).toFixed(1)+'T':n>=1e9?(n/1e9).toFixed(1)+'G':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n.toFixed(1); }
+        function fmtB(b) { return b>=1048576?(b/1048576).toFixed(1)+' MB':b>=1024?(b/1024).toFixed(1)+' KB':b+' B'; }
+
+        document.getElementById('config-dot').className = 'dot default';
+    </script>
+</body>
+</html>

@@ -1,0 +1,458 @@
+# =============================================================================
+# Matrix Multiplication Benchmark Configuration
+# =============================================================================
+# This file configures colors, labels, and code snippets for the benchmark viewer.
+# Add new algorithms here as you implement them.
+#
+# The HTML viewer will auto-detect algorithms not listed here and assign
+# default colors, but adding them here gives you full control over presentation.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Algorithm Definitions
+# -----------------------------------------------------------------------------
+# Each algorithm needs:
+#   - color: Hex color for charts (required)
+#   - pattern: Cache pattern category (good/bad/worst/strided/blocked/simd/parallel)
+#   - label: Short human-readable label
+#   - description: Tooltip description
+# -----------------------------------------------------------------------------
+
+algorithms:
+  # ===========================================================================
+  # Level 1: Loop Orderings (Naive implementations)
+  # ===========================================================================
+  
+  IJK:
+    color: "#ef4444"
+    pattern: worst
+    label: "Worst Cache Pattern"
+    description: "Inner loop strides through B columns - cache miss on every access"
+  
+  JIK:
+    color: "#f97316"
+    pattern: bad
+    label: "Bad Cache Pattern"
+    description: "Similar to IJK - still has strided B access in inner loop"
+  
+  IKJ:
+    color: "#22c55e"
+    pattern: good
+    label: "Good Cache Pattern"
+    description: "Inner loop accesses B and C sequentially - cache friendly"
+  
+  JKI:
+    color: "#eab308"
+    pattern: strided
+    label: "Strided Access"
+    description: "Inner loop strides through A and C - partial cache reuse"
+  
+  KIJ:
+    color: "#10b981"
+    pattern: good
+    label: "Good Cache Pattern"
+    description: "Similar to IKJ - sequential access to B and C"
+  
+  KJI:
+    color: "#f59e0b"
+    pattern: strided
+    label: "Strided Access"
+    description: "Inner loop strides through A and C - similar to JKI"
+
+  # ===========================================================================
+  # Level 2: Compiler Hints
+  # ===========================================================================
+  
+  IKJ_Restrict:
+    color: "#06b6d4"
+    pattern: good
+    label: "With __restrict__"
+    description: "IKJ with restrict pointers - enables auto-vectorization"
+
+  IKJ_Unroll:
+    color: "#0ea5e9"
+    pattern: good
+    label: "Loop Unrolled"
+    description: "IKJ with manual/pragma loop unrolling"
+
+  # ===========================================================================
+  # Level 3: Cache Blocking (Tiling)
+  # ===========================================================================
+  
+  Blocked_16:
+    color: "#8b5cf6"
+    pattern: blocked
+    label: "16×16 Blocks"
+    description: "Cache blocking with 16×16 tiles - fits in L1"
+
+  Blocked_32:
+    color: "#a855f7"
+    pattern: blocked
+    label: "32×32 Blocks"
+    description: "Cache blocking with 32×32 tiles - fits in L1"
+
+  Blocked_64:
+    color: "#7c3aed"
+    pattern: blocked
+    label: "64×64 Blocks"
+    description: "Cache blocking with 64×64 tiles - fits in L2"
+
+  Blocked_128:
+    color: "#6d28d9"
+    pattern: blocked
+    label: "128×128 Blocks"
+    description: "Cache blocking with 128×128 tiles - L2/L3 boundary"
+
+  # ===========================================================================
+  # Level 4: SIMD Vectorization
+  # ===========================================================================
+  
+  SIMD:
+    color: "#ec4899"
+    pattern: simd
+    label: "AVX2 Vectorized"
+    description: "Explicit SIMD intrinsics with AVX2 (256-bit, 4 doubles)"
+
+  SIMD_FMA:
+    color: "#db2777"
+    pattern: simd
+    label: "AVX2 + FMA"
+    description: "SIMD with fused multiply-add instructions"
+
+  AVX512:
+    color: "#be185d"
+    pattern: simd
+    label: "AVX-512"
+    description: "512-bit SIMD (8 doubles per instruction)"
+
+  # ===========================================================================
+  # Level 5: Parallelization
+  # ===========================================================================
+  
+  Parallel:
+    color: "#14b8a6"
+    pattern: parallel
+    label: "OpenMP Parallel"
+    description: "Multi-threaded with OpenMP parallel for"
+
+  Parallel_Static:
+    color: "#0d9488"
+    pattern: parallel
+    label: "OpenMP Static"
+    description: "OpenMP with static scheduling"
+
+  Parallel_Dynamic:
+    color: "#0f766e"
+    pattern: parallel
+    label: "OpenMP Dynamic"
+    description: "OpenMP with dynamic scheduling for load balancing"
+
+  # ===========================================================================
+  # Level 6: Combined Optimizations
+  # ===========================================================================
+  
+  Blocked_SIMD:
+    color: "#f43f5e"
+    pattern: combined
+    label: "Blocked + SIMD"
+    description: "Cache blocking with SIMD micro-kernels"
+
+  Blocked_Parallel:
+    color: "#e11d48"
+    pattern: combined
+    label: "Blocked + Parallel"
+    description: "Cache blocking with OpenMP parallelization"
+
+  Blocked_SIMD_Parallel:
+    color: "#be123c"
+    pattern: combined
+    label: "Full Optimization"
+    description: "Cache blocking + SIMD + OpenMP - near-BLAS performance"
+
+  # ===========================================================================
+  # Level 7: Advanced Memory Techniques
+  # ===========================================================================
+  
+  Packed:
+    color: "#84cc16"
+    pattern: advanced
+    label: "Data Packing"
+    description: "Copies blocks to contiguous aligned buffers before computation"
+
+  Prefetch:
+    color: "#65a30d"
+    pattern: advanced
+    label: "With Prefetching"
+    description: "Software prefetching to hide memory latency"
+
+  # ===========================================================================
+  # Level 8: Algorithmic
+  # ===========================================================================
+  
+  Strassen:
+    color: "#06b6d4"
+    pattern: algorithmic
+    label: "Strassen's Algorithm"
+    description: "O(n^2.807) divide-and-conquer algorithm"
+
+
+# -----------------------------------------------------------------------------
+# Code Snippets
+# -----------------------------------------------------------------------------
+# Define the inner loop code for each algorithm.
+# Use HTML spans for syntax highlighting:
+#   <span class="keyword">for</span>
+#   <span class="type">double</span>
+#   <span class="variable">sum</span>
+#   <span class="comment">// comment</span>
+#   <span class="number">0</span>
+#   <span class="highlight">important part</span>
+#
+# The 'annotation' field explains the memory access pattern.
+# -----------------------------------------------------------------------------
+
+code_snippets:
+  IJK:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+              <span class="type">double</span> <span class="variable">sum</span> = <span class="number">0.0</span>;
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+                  <span class="comment">// B(k,j) strides by n elements each k++</span>
+                  sum += A(i, k) * <span class="highlight">B(k, j)</span>;
+              }
+              C(i, j) = sum;
+          }
+      }
+    annotation: "❌ B access pattern: B[0][j], B[1][j], B[2][j]... jumps by n elements each iteration. Terrible cache locality."
+
+  JIK:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+              <span class="type">double</span> <span class="variable">sum</span> = <span class="number">0.0</span>;
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+                  <span class="comment">// Still striding through B columns</span>
+                  sum += A(i, k) * <span class="highlight">B(k, j)</span>;
+              }
+              C(i, j) = sum;
+          }
+      }
+    annotation: "❌ Same problem as IJK - the inner k-loop still strides through B's rows, causing cache misses."
+
+  IKJ:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+              <span class="type">double</span> <span class="variable">a_ik</span> = A(i, k);  <span class="comment">// Load once, reuse</span>
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+                  <span class="comment">// B and C access sequential memory!</span>
+                  C(i, j) += a_ik * <span class="highlight">B(k, j)</span>;
+              }
+          }
+      }
+    annotation: "✅ B access pattern: B[k][0], B[k][1], B[k][2]... sequential memory access. Cache line is fully utilized!"
+
+  JKI:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+              <span class="type">double</span> <span class="variable">b_kj</span> = B(k, j);  <span class="comment">// Load once</span>
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+                  <span class="comment">// A and C stride by n elements!</span>
+                  <span class="highlight">C(i, j)</span> += <span class="highlight">A(i, k)</span> * b_kj;
+              }
+          }
+      }
+    annotation: "⚠️ A[0][k], A[1][k], A[2][k]... and C[0][j], C[1][j]... both stride. Better than IJK due to B reuse."
+
+  KIJ:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+              <span class="type">double</span> <span class="variable">a_ik</span> = A(i, k);  <span class="comment">// Load once, reuse</span>
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+                  <span class="comment">// B and C access sequential memory!</span>
+                  C(i, j) += a_ik * <span class="highlight">B(k, j)</span>;
+              }
+          }
+      }
+    annotation: "✅ Same access pattern as IKJ - inner j-loop accesses B[k][j] and C[i][j] sequentially. Excellent!"
+
+  KJI:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+              <span class="type">double</span> <span class="variable">b_kj</span> = B(k, j);  <span class="comment">// Load once</span>
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+                  <span class="comment">// A and C stride by n elements!</span>
+                  <span class="highlight">C(i, j)</span> += <span class="highlight">A(i, k)</span> * b_kj;
+              }
+          }
+      }
+    annotation: "⚠️ Same issue as JKI - inner loop strides through both A and C columns. B reuse helps somewhat."
+
+  Blocked_32:
+    code: |
+      <span class="keyword">constexpr</span> <span class="type">size_t</span> <span class="variable">BLOCK</span> = <span class="number">32</span>;
+      
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i0</span> = <span class="number">0</span>; i0 &lt; m; i0 += BLOCK) {
+        <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k0</span> = <span class="number">0</span>; k0 &lt; K; k0 += BLOCK) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j0</span> = <span class="number">0</span>; j0 &lt; n; j0 += BLOCK) {
+            <span class="comment">// Micro-kernel: multiply BLOCK×BLOCK tiles</span>
+            <span class="keyword">for</span> (<span class="type">size_t</span> i = i0; i &lt; min(i0+BLOCK, m); ++i) {
+              <span class="keyword">for</span> (<span class="type">size_t</span> k = k0; k &lt; min(k0+BLOCK, K); ++k) {
+                <span class="keyword">for</span> (<span class="type">size_t</span> j = j0; j &lt; min(j0+BLOCK, n); ++j) {
+                  <span class="highlight">C(i,j) += A(i,k) * B(k,j)</span>;
+      }}}}}}
+    annotation: "✅ Each BLOCK×BLOCK tile fits in L1 cache. We reuse each tile many times before it's evicted."
+
+  SIMD:
+    code: |
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+              <span class="type">__m256d</span> <span class="variable">a_ik</span> = <span class="highlight">_mm256_set1_pd</span>(A(i, k));
+              
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; j += <span class="number">4</span>) {
+                  <span class="type">__m256d</span> b = <span class="highlight">_mm256_loadu_pd</span>(&B(k, j));
+                  <span class="type">__m256d</span> c = <span class="highlight">_mm256_loadu_pd</span>(&C(i, j));
+                  c = <span class="highlight">_mm256_fmadd_pd</span>(a_ik, b, c);
+                  <span class="highlight">_mm256_storeu_pd</span>(&C(i, j), c);
+              }
+          }
+      }
+    annotation: "✅ Processes 4 doubles per instruction using AVX2. FMA combines multiply+add into single instruction."
+
+  Parallel:
+    code: |
+      <span class="keyword">#pragma omp parallel for</span>
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i</span> = <span class="number">0</span>; i &lt; m; ++i) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k</span> = <span class="number">0</span>; k &lt; K; ++k) {
+              <span class="type">double</span> <span class="variable">a_ik</span> = A(i, k);
+              <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j</span> = <span class="number">0</span>; j &lt; n; ++j) {
+                  C(i, j) += a_ik * B(k, j);
+              }
+          }
+      }
+    annotation: "✅ Each thread computes different rows of C. No synchronization needed - embarrassingly parallel!"
+
+  Blocked_SIMD_Parallel:
+    code: |
+      <span class="keyword">#pragma omp parallel for collapse(2)</span>
+      <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">i0</span> = <span class="number">0</span>; i0 &lt; m; i0 += BLOCK) {
+        <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">j0</span> = <span class="number">0</span>; j0 &lt; n; j0 += BLOCK) {
+          <span class="keyword">for</span> (<span class="type">size_t</span> <span class="variable">k0</span> = <span class="number">0</span>; k0 &lt; K; k0 += BLOCK) {
+            <span class="comment">// SIMD micro-kernel inside each block</span>
+            <span class="highlight">simd_microkernel</span>(
+              &A(i0, k0), &B(k0, j0), &C(i0, j0), ...
+            );
+          }
+        }
+      }
+    annotation: "🚀 The holy trinity: cache blocking for locality, SIMD for throughput, OpenMP for parallelism."
+
+
+# -----------------------------------------------------------------------------
+# Pattern Styles
+# -----------------------------------------------------------------------------
+# Define badge colors for each pattern category.
+# -----------------------------------------------------------------------------
+
+pattern_styles:
+  good:
+    badge_class: "good"
+    badge_bg: "rgba(34, 197, 94, 0.2)"
+    badge_color: "#22c55e"
+  
+  bad:
+    badge_class: "bad"
+    badge_bg: "rgba(239, 68, 68, 0.2)"
+    badge_color: "#ef4444"
+  
+  worst:
+    badge_class: "bad"
+    badge_bg: "rgba(239, 68, 68, 0.2)"
+    badge_color: "#ef4444"
+  
+  strided:
+    badge_class: "medium"
+    badge_bg: "rgba(234, 179, 8, 0.2)"
+    badge_color: "#eab308"
+  
+  blocked:
+    badge_class: "good"
+    badge_bg: "rgba(168, 85, 247, 0.2)"
+    badge_color: "#a855f7"
+  
+  simd:
+    badge_class: "good"
+    badge_bg: "rgba(236, 72, 153, 0.2)"
+    badge_color: "#ec4899"
+  
+  parallel:
+    badge_class: "good"
+    badge_bg: "rgba(20, 184, 166, 0.2)"
+    badge_color: "#14b8a6"
+  
+  combined:
+    badge_class: "good"
+    badge_bg: "rgba(244, 63, 94, 0.2)"
+    badge_color: "#f43f5e"
+  
+  advanced:
+    badge_class: "good"
+    badge_bg: "rgba(132, 204, 22, 0.2)"
+    badge_color: "#84cc16"
+  
+  algorithmic:
+    badge_class: "good"
+    badge_bg: "rgba(6, 182, 212, 0.2)"
+    badge_color: "#06b6d4"
+  
+  unknown:
+    badge_class: "medium"
+    badge_bg: "rgba(148, 163, 184, 0.2)"
+    badge_color: "#94a3b8"
+
+
+# -----------------------------------------------------------------------------
+# Color Palette for Auto-Assignment
+# -----------------------------------------------------------------------------
+# When an algorithm is not defined above, colors are assigned from this palette.
+# -----------------------------------------------------------------------------
+
+auto_colors:
+  - "#f472b6"  # pink
+  - "#c084fc"  # purple
+  - "#818cf8"  # indigo
+  - "#38bdf8"  # sky
+  - "#2dd4bf"  # teal
+  - "#4ade80"  # green
+  - "#a3e635"  # lime
+  - "#facc15"  # yellow
+  - "#fb923c"  # orange
+  - "#f87171"  # red
+
+
+# -----------------------------------------------------------------------------
+# Cache Configuration
+# -----------------------------------------------------------------------------
+# Adjust these values to match your system's cache sizes.
+# Working set = 3 matrices × n² × 8 bytes (for doubles)
+# -----------------------------------------------------------------------------
+
+cache:
+  L1:
+    size_bytes: 32768        # 32 KB
+    color: "#22c55e"
+    label: "L1 Cache"
+  
+  L2:
+    size_bytes: 262144       # 256 KB
+    color: "#3b82f6"
+    label: "L2 Cache"
+  
+  L3:
+    size_bytes: 12582912     # 12 MB
+    color: "#a855f7"
+    label: "L3 Cache"
